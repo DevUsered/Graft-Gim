@@ -1,40 +1,83 @@
 package com.example.backend.controller;
 
+
+
 import com.example.backend.dto.VentaRequest;
+
 import com.example.backend.service.RecepcionService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.web.bind.annotation.PostMapping;
+
 import org.springframework.web.bind.annotation.RequestBody;
+
 import org.springframework.web.bind.annotation.RequestMapping;
+
 import org.springframework.web.bind.annotation.RestController;
+
+
 
 import java.util.Map;
 
+
+
 @RestController
+
 @RequestMapping("/api/recepcion")
+
 public class RecepcionController {
 
-    private static final Logger log = LoggerFactory.getLogger(RecepcionController.class);
 
-    @Autowired
-    private RecepcionService recepcionService;
+
+    private final RecepcionService recepcionService;
+
+
+
+    public RecepcionController(RecepcionService recepcionService) {
+
+        this.recepcionService = recepcionService;
+
+    }
+
+
 
     @PostMapping("/cobrar")
-    public ResponseEntity> procesarCobro(@RequestBody VentaRequest request) {
-        ResponseEntity> res;
+
+    public ResponseEntity<Map<String, String>> procesarCobro(@Valid @RequestBody VentaRequest request) {
+
         try {
+
             recepcionService.procesarCobroRecepcion(request);
-            res = ResponseEntity.ok(Map.of(
+
+            return ResponseEntity.ok(Map.of(
+
                 "mensaje", "Cobro procesado, stock actualizado y accesos registrados correctamente."
+
             ));
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            return ResponseEntity.badRequest().body(Map.of(
+
+                "error", e.getMessage()
+
+            ));
+
         } catch (Exception e) {
-            log.error("Error al procesar cobro en recepción", e);
-            String mensaje = e.getMessage() != null ? e.getMessage() : "Error al procesar el cobro.";
-            res = ResponseEntity.badRequest().body(Map.of("error", mensaje));
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+
+                "error", "Ocurrió un error interno al procesar el cobro."
+
+            ));
+
         }
-        return res;
+
     }
+
 }
