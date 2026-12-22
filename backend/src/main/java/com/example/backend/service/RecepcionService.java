@@ -27,18 +27,27 @@ public class RecepcionService {
     private ClienteService clienteService;
 
     @Transactional
-    public void procesarCobroRecepcion(VentaRequest request){
+    public void procesarCobroRecepcion(VentaRequest request) {
         BigDecimal totalCobrar = BigDecimal.ZERO;
         StringBuilder conceptoPago = new StringBuilder("Venta Recepción: ");
-        if(request.getCarritoProductos() != null && !request.getCarritoProductos().isEmpty()){
-            for(Map.Entry<Integer, Integer> item : request.getCarritoProductos().entrySet()){
+
+        if (request.getCarritoProductos() != null && !request.getCarritoProductos().isEmpty()) {
+            for (Map.Entry<Integer, Integer> item : request.getCarritoProductos().entrySet()) {
                 Integer idProducto = item.getKey();
                 Integer cantidadCompra = item.getValue();
 
-                Producto producto = productoService.buscarPorId(idProducto);
-                if(producto.getStock() < cantidadCompra){
-                    throw new RuntimeException("Stock insuficiente para el producto: " + producto.getNombre() + ". Quedan " + producto.getStock() + " unidades.");
+                if (cantidadCompra == null || cantidadCompra <= 0) {
+                    throw new IllegalArgumentException("La cantidad para el producto " + idProducto + " debe ser mayor a 0.");
                 }
+
+                Producto producto = productoService.buscarPorId(idProducto);
+                if (producto.getStock() < cantidadCompra) {
+                    throw new IllegalStateException(
+                        "Stock insuficiente para el producto: " + producto.getNombre() +
+                        ". Quedan " + producto.getStock() + " unidades."
+                    );
+                }
+
                 producto.setStock(producto.getStock() - cantidadCompra);
                 productoService.guardarProducto(producto);
 
@@ -46,31 +55,37 @@ public class RecepcionService {
                 totalCobrar = totalCobrar.add(subtotal);
                 conceptoPago.append(producto.getNombre()).append(" (x").append(cantidadCompra).append("), ");
             }
-            if(totalCobrar.compareTo(BigDecimal.ZERO) > 0){
+
+            if (totalCobrar.compareTo(BigDecimal.ZERO) > 0) {
                 String descripcionFinal = conceptoPago.toString();
-                if(descripcionFinal.endsWith(", ")){
+                if (descripcionFinal.endsWith(", ")) {
                     descripcionFinal = descripcionFinal.substring(0, descripcionFinal.length() - 2);
                 }
+                if (descripcionFinal.length() > 255) {
+                    descripcionFinal = descripcionFinal.substring(0, 252) + "...";
+                }
+
+                String metodo = (request.getMetodoPago() != null && !request.getMetodoPago().isBlank())
+                        ? request.getMetodoPago()
+                        : "EFECTIVO";
+
                 Pago nuevoPago = new Pago();
                 nuevoPago.setMonto(totalCobrar);
                 nuevoPago.setConcepto(descripcionFinal);
+                nuevoPago.setMetodoPago(metodo);
                 nuevoPago.setFechaHora(LocalDateTime.now());
 
                 pagoService.guardarPago(nuevoPago);
             }
-            if(request.getIdCliente() != null){
-                Cliente cliente = clienteService.buscarPorId(request.getIdCliente());
-                Asistencia asistencia = new Asistencia();
-                asistencia.setCliente(cliente);
-                asistencia.setFechaHora(LocalDateTime.now());
-                asistenciaService.registrarIngreso(asistencia);
-            }
         }
-        if(request.isIncluyePaseLibre()){
-            System.out.println("Incluye pase libre");
-        }
-        if(request.getIdCliente() != null){
-            System.out.println("Cliente: " + request.getIdCliente());
+
+        // Ahora sí se registra aunque el carrito esté vacío ("Marcar Ingreso")
+        if (request.getIdCliente() != null) {
+            Cliente cliente = clienteService.buscarPorId(request.getIdCliente());
+            Asistencia asistencia = new Asistencia();
+            asistencia.setCliente(cliente);
+            asistencia.setFechaHora(LocalDateTime.now());
+            asistenciaService.registrarIngreso(asistencia);
         }
     }
 }

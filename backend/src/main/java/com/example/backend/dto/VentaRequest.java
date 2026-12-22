@@ -5,6 +5,7 @@ import java.util.Map;
 public class VentaRequest {
     private boolean incluyePaseLibre;
     private Integer idCliente;
+    private String metodoPago;
     private Map<Integer, Integer> carritoProductos;
 
     public boolean isIncluyePaseLibre() {
@@ -21,6 +22,12 @@ public class VentaRequest {
 
     public void setIdCliente(Integer idCliente) {
         this.idCliente = idCliente;
+    }
+    public String getMetodoPago(){
+        return metodoPago;
+    }
+    public void setMetodoPago(String metodoPago){
+        this.metodoPago = metodoPago;
     }
 
     public Map<Integer, Integer> getCarritoProductos() {
